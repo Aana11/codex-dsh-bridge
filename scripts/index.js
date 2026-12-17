@@ -30,6 +30,6 @@ for (const ref of ['HEAD', ...refs.filter(r => /^v\d+\.\d+\.\d+$/.test(r) && r !
 assert.equal(versions[0].version, version)
 const title = en.meta.title
 const description = { zh: pkg.description, en: en.meta.description }
-const plugins = [{ name, title, description, author, homepage, repository: { url: homepage }, versions }]
+const plugins = [{ name, title, description, author, homepage, metadata: { keywords: pkg.keywords }, repository: { url: homepage }, versions }]
 mkdirSync('site', { recursive: true })
 writeFileSync('site/index.json', JSON.stringify({ format: 1, title, plugins }, null, 2) + '\n')

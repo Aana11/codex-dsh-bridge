@@ -1,6 +1,6 @@
 # DSH Bridge
 
-[简体中文](README.md) · [Download](https://github.com/Aana11/codex-dsh-bridge/releases/download/v0.1.0/codex-dsh-bridge-0.1.0.zip) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md)
+[简体中文](README.md) · [Download](https://github.com/Aana11/codex-dsh-bridge/releases/latest) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md)
 
 Delegate a task from Codex to a running DeepSeek Harness (DSH) instance. Codex can work on other tasks while DSH uses its own models and tools. Keep planning, model choice and final review in Codex. Inspect sessions and permissions in DSH.
 
@@ -10,22 +10,39 @@ Delegate a task from Codex to a running DeepSeek Harness (DSH) instance. Codex c
 
 Use an existing configured DSH installation, a plugin-capable Codex CLI and Node.js 24+. Check `dsh --version`, `codex plugin --help` and `node -v`. No runtime npm packages are required.
 
-Extract the [v0.1.0 ZIP](https://github.com/Aana11/codex-dsh-bridge/releases/download/v0.1.0/codex-dsh-bridge-0.1.0.zip) to a permanent location after verifying the [SHA-256 checksum](https://github.com/Aana11/codex-dsh-bridge/releases/download/v0.1.0/codex-dsh-bridge-0.1.0.zip.sha256). Enter the directory containing `package.json`. Alternatively, check out the same release.
+Install Git and use DSH 0.3.0-rc.3 with its matching Custom plugin indexes bundle. For legacy links see migration below.
+
+1. Under Plugins → Experimental plugins, enable Custom plugin indexes. In Discover add `https://aana11.github.io/codex-dsh-bridge/index.json` as a source.
+2. Select **DSH Bridge** and confirm the Aana11/codex-dsh-bridge release commit. The project maintains this opt-in index. No build approval is needed.
+3. Install the Codex skill and MCP server from the GitHub release branch. The marketplace retains its original identifier.
 
 ```sh
-git clone --branch v0.1.0 --depth 1 https://github.com/Aana11/codex-dsh-bridge.git
-cd codex-dsh-bridge
-```
-
-Run these commands there. DSH links the current directory into the desktop profile. Codex installs a local marketplace plugin with the MCP server and skill. Keep the directory and use trusted releases only.
-
-```sh
-dsh plugin --profile desktop add link:. --ignore-scripts
-codex plugin marketplace add .
+codex plugin marketplace add Aana11/codex-dsh-bridge --ref stable
 codex plugin add dsh-bridge@dsh-bridge-local
 ```
 
-Open DSH → Settings → **codex桥接设置**. If it does not appear, save work and restart DSH. Start a fresh Codex conversation. Run `node src/main.js doctor` from the installation directory or ask Codex to call `dsh_doctor`. Keep DSH running. Web-only users can replace desktop with web. Enable the bridge in just one Host per data directory.
+Keep DSH running. Choose a model in Settings → **codex桥接设置**. In a fresh Codex chat call `dsh_doctor` and compare hostVersion and mcpVersion. Enable one Host per data directory.
+
+### Update and migrate
+
+Refresh Discover, open the available update and confirm after tasks finish. Sync Codex separately.
+
+```sh
+codex plugin marketplace upgrade dsh-bridge-local
+codex plugin add dsh-bridge@dsh-bridge-local
+```
+
+Restart DSH and start a new Codex chat. Hot reload can retain a blank description on the first upgrade. If Codex still reports an old version, remove the plugin and add it again. Align both versions before use.
+
+**v0.1.0 linked installs** should finish tasks, exit DSH, run the uninstall commands below and repeat installation above. Substitute web for desktop for Web-only profiles. Keep the old folder until verified. Preserve `~/.codex-dsh-bridge`, DSH data and custom home paths. Preferences, history and sessions live outside the package.
+
+```sh
+dsh plugin --profile desktop remove codex-dsh-bridge
+codex plugin remove dsh-bridge@dsh-bridge-local
+codex plugin marketplace remove dsh-bridge-local
+```
+
+Native Git updates require a full commit in the same repository. Branches, tags, links and downloaded archives lack that capability. Releases include the standard DSH tgz, full ZIP and SHA256SUMS. No npm registry publication yet. See [packaging](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/develop/basic/publish.md) and [indexes](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/guide/plugin-market.md).
 
 An example prompt for Codex follows.
 
@@ -92,8 +109,6 @@ Codex → stdio MCP → Windows named pipe / Unix socket → DSH Host plugin
 **Missing tools?** Check `codex plugin list`, Node on PATH and a fresh chat. For MCP-only compatibility use `codex mcp add dsh_bridge -- node /absolute/path/to/src/main.js` instead of installing the Codex plugin.
 
 **Disconnected?** Check that DSH is running with the plugin enabled and both ends use the same OS account and state directory. Query the original taskId after reconnecting. The settings diagnostic checks the Host. The CLI also tests local IPC. Only a live dispatch verifies inference.
-
-**Remove or upgrade?** Wait for tasks to finish, then run `codex plugin remove dsh-bridge@dsh-bridge-local`, `codex plugin marketplace remove dsh-bridge-local` and `dsh plugin --profile desktop remove codex-dsh-bridge`. To upgrade, reinstall from the new release directory. Bridge history and DSH sessions remain.
 
 ## Compatibility and testing
 

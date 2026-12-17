@@ -1,6 +1,6 @@
 # DSH Bridge
 
-[English](README.en.md) · [下载安装包](https://github.com/Aana11/codex-dsh-bridge/releases/download/v0.1.0/codex-dsh-bridge-0.1.0.zip) · [更新日志](CHANGELOG.md) · [安全反馈](SECURITY.md)
+[English](README.en.md) · [下载安装包](https://github.com/Aana11/codex-dsh-bridge/releases/latest) · [更新日志](CHANGELOG.md) · [安全反馈](SECURITY.md)
 
 让 Codex 把一项工作交给正在运行的 DeepSeek Harness（DSH），继续处理其他事，再取回结果。工作区、会话、模型和实际工具调用都在 DSH 内。Codex 负责拆解、选模与验收。
 
@@ -10,22 +10,39 @@
 
 需要已配置的 DSH、支持插件的 Codex CLI 和 Node.js 24+。确认 `dsh --version`、`codex plugin --help` 和 `node -v` 可用。没有 npm 运行时依赖。
 
-下载 [v0.1.0 ZIP](https://github.com/Aana11/codex-dsh-bridge/releases/download/v0.1.0/codex-dsh-bridge-0.1.0.zip)，对照[校验文件](https://github.com/Aana11/codex-dsh-bridge/releases/download/v0.1.0/codex-dsh-bridge-0.1.0.zip.sha256)核验 SHA-256。解压到长期保留的位置，进入含 `package.json` 的目录。也可以执行以下命令获取相同版本。
+需要 Git。推荐使用 DSH 0.3.0-rc.3 及对应版本的「自定义插件索引」。旧版链接用户先看下方迁移步骤。
+
+1. DSH → 插件 → 实验性插件，开启「自定义插件索引」。在「发现」添加索引源 `https://aana11.github.io/codex-dsh-bridge/index.json`。
+2. 选择 **DSH Bridge**，确认来源为 Aana11/codex-dsh-bridge 和发布提交后安装。此索引由项目维护，DSH 不预置。无需批准构建脚本。
+3. 在终端安装 Codex 端。保留原市场标识以兼容旧配置，来源为 GitHub 发布分支。
 
 ```sh
-git clone --branch v0.1.0 --depth 1 https://github.com/Aana11/codex-dsh-bridge.git
-cd codex-dsh-bridge
-```
-
-在该目录执行以下命令。第一行把本目录链接到 DSH 桌面配置，后两行通过 Codex 本地插件市场安装 MCP 和技能。链接安装期间请保留目录，只使用可信版本。
-
-```sh
-dsh plugin --profile desktop add link:. --ignore-scripts
-codex plugin marketplace add .
+codex plugin marketplace add Aana11/codex-dsh-bridge --ref stable
 codex plugin add dsh-bridge@dsh-bridge-local
 ```
 
-打开 DSH → 设置 → **codex桥接设置**。若设置项尚未出现，先保存工作再重启 DSH。新建 Codex 会话，在安装目录执行 `node src/main.js doctor`，或让 Codex 调用 `dsh_doctor`。DSH 需保持运行。仅在 Web 模式使用时，把上述 desktop 换成 web，不要同时为两个 Host 启用同一桥接目录。
+保持 DSH 运行，在设置 → **codex桥接设置** 选好模型。新建 Codex 会话并调用 `dsh_doctor`，确认 hostVersion 和 mcpVersion 相同。每个数据目录只启用一个 Host。
+
+### 更新与迁移
+
+在 DSH「发现」刷新索引，打开可更新的插件，确认新版。等待任务结束后升级，再同步 Codex 技能和 MCP。
+
+```sh
+codex plugin marketplace upgrade dsh-bridge-local
+codex plugin add dsh-bridge@dsh-bridge-local
+```
+
+重启 DSH 并新建 Codex 会话。特别是首次从旧版升级，热更新可能暂时沿用空描述。若 Codex 仍显示旧版，先移除插件再重新 add。两端独立更新，协议不兼容时请先对齐版本。
+
+**v0.1.0 本地链接用户**先等任务结束，退出 DSH。执行以下命令移除旧安装及本地市场，再按快速安装操作。仅使用 Web 时把 desktop 改为 web。请保留原目录直到验证完成，勿删除 `~/.codex-dsh-bridge`、DSH 数据或更改自定义数据路径。模型偏好、任务和会话均在安装包外。仅卸载也可用以下命令。
+
+```sh
+dsh plugin --profile desktop remove codex-dsh-bridge
+codex plugin remove dsh-bridge@dsh-bridge-local
+codex plugin marketplace remove dsh-bridge-local
+```
+
+Git 版原生更新依赖同一仓库的完整提交哈希。分支、标签、链接、Release 压缩包都不具备此更新能力。Release 提供 DSH 标准 tgz、完整 ZIP 和 SHA256SUMS，未发布到 npm 注册表。参见 [DSH 打包说明](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/develop/basic/publish.md)和[索引规范](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/guide/plugin-market.md)。
 
 可以直接这样请 Codex 执行任务。
 
@@ -92,8 +109,6 @@ Codex → stdio MCP → Windows 命名管道 / Unix socket → DSH Host 插件
 **找不到工具？** 检查 `codex plugin list` 和 Node 的 PATH，在新会话中使用插件。手动 MCP 兼容入口为 `codex mcp add dsh_bridge -- node /absolute/path/to/src/main.js`，与 Codex 插件二选一。
 
 **disconnected？** 确认 DSH 端插件已启用、进程仍在运行、两端使用相同系统账户和数据目录。重新连接后用原 taskId 查询。设置页诊断检查 Host，本机 CLI 诊断还会经过管道。端到端验证需实际派发一次。
-
-**移除或升级？** 等任务结束后运行 `codex plugin remove dsh-bridge@dsh-bridge-local`、`codex plugin marketplace remove dsh-bridge-local`、`dsh plugin --profile desktop remove codex-dsh-bridge`。升级时在新版本目录重新安装。历史数据和 DSH 会话保留。
 
 ## 兼容与验证
 
