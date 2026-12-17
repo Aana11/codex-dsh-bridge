@@ -1,12 +1,12 @@
 {
   "name": "dsh-bridge",
-  "version": "0.1.1",
-  "description": "Delegate asynchronous tasks to DeepSeek Harness with explicit model, effort and permission controls.",
+  "version": "0.2.0",
+  "description": "Consider DeepSeek Harness collaboration across projects using live manual, smart or required dispatch preferences.",
   "skills": "./skills/",
   "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "DSH Bridge",
-    "shortDescription": "Run and resume DeepSeek Harness tasks from Codex.",
+    "shortDescription": "Coordinate coding tasks with DSH using your dispatch policy.",
     "category": "Developer Tools",
     "defaultPrompt": ["Show DSH models and explain where to configure them."]
   }

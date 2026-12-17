@@ -16,7 +16,9 @@ export async function apply(ctx) {
   const bridge = new Bridge(home, () => new Host(ctx))
   ctx.effect(() => () => bridge.close(), 'codex bridge storage')
   const { call } = api(bridge)
-  const close = await serve(call)
+  const close = await serve((params) =>
+    params?.name === 'bridge_policy' ? { dispatchPolicy: bridge.config().dispatchPolicy } : call(params),
+  )
   ctx.effect(() => close, 'codex bridge pipe')
   const operations = new Map([
     ['models', () => bridge.models()],

@@ -167,6 +167,8 @@ test('MCP stdio lists seven tools and reports missing DSH', () => {
     .trim()
     .split('\n')
     .map((line) => JSON.parse(line))
+    .sort((a, b) => a.id - b.id)
+  assert.match(replies[0].result.instructions, /Policy unknown/)
   assert.equal(replies[1].result.tools.length, 7)
   assert.equal(replies[2].result.isError, true)
 })
@@ -175,7 +177,7 @@ test('local IPC authenticates, reconnects after restart and rejects a stale key'
   const dir = temp()
   const old = process.env.DSH_BRIDGE_HOME
   process.env.DSH_BRIDGE_HOME = dir
-  const { serve, invoke } = await import('../src/ipc.js')
+  const { serve, invoke } = await import('../src/ipc.js?isolated-test')
   if (old === undefined) delete process.env.DSH_BRIDGE_HOME
   else process.env.DSH_BRIDGE_HOME = old
   const file = join(dir, 'endpoint.json')
@@ -199,5 +201,80 @@ test('local IPC authenticates, reconnects after restart and rejects a stale key'
     assert.deepEqual(await invoke({}), { ready: true })
   } finally {
     restart()
+  }
+})
+
+test('legacy configuration defaults to smart and survives policy changes and restarts', async () => {
+  const home = temp()
+  const factory = () => ({ catalog: async () => ({ models }), stop() {} })
+  let bridge = new Bridge(home, factory)
+  try {
+    bridge.db.prepare('INSERT INTO settings VALUES(1,?)').run(JSON.stringify(config))
+    const { call } = (await import('../src/tools.js')).api(bridge)
+    for (const dispatchPolicy of ['smart', 'manual', 'required']) {
+      if (dispatchPolicy !== 'smart') await bridge.configure({ ...config, dispatchPolicy })
+      const result = await call({ name: 'dsh_models' })
+      assert.deepEqual(JSON.parse(result.content[0].text).config, { ...config, dispatchPolicy })
+    }
+    await assert.rejects(bridge.configure({ ...config, dispatchPolicy: 'constructor' }), /Invalid dispatch/)
+    await bridge.configure(config)
+    bridge.close()
+    bridge = new Bridge(home, factory)
+    assert.deepEqual(bridge.config(), { ...config, dispatchPolicy: 'required' })
+  } finally {
+    bridge.close()
+  }
+})
+
+test('plugin hooks discard prompt content and fail safely offline', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { hooks } = JSON.parse(readFileSync('hooks/hooks.json'))
+  for (const event of ['SessionStart', 'UserPromptSubmit']) {
+    assert(hooks[event][0].hooks[0].command.endsWith(event))
+    const r = spawnSync(process.execPath, ['src/hook.js', event], {
+      env: { ...process.env, DSH_BRIDGE_HOME: temp() }, input: '{"prompt":"private_marker"}', encoding: 'utf8',
+    })
+    assert.equal(r.status, 0, r.stderr)
+    const output = JSON.parse(r.stdout).hookSpecificOutput
+    assert.equal(output.hookEventName, event)
+    assert.match(output.additionalContext, /Policy unknown/)
+    assert.doesNotMatch(r.stdout, /private_marker/)
+  }
+})
+
+test('a running Host supplies fresh policy to hooks and MCP without exposing the prompt', async () => {
+  const { execFile } = await import('node:child_process')
+  const { promisify } = await import('node:util')
+  const dir = temp()
+  const old = process.env.DSH_BRIDGE_HOME
+  process.env.DSH_BRIDGE_HOME = dir
+  const { serve } = await import('../src/ipc.js?policy-test')
+  if (old === undefined) delete process.env.DSH_BRIDGE_HOME
+  else process.env.DSH_BRIDGE_HOME = old
+  let dispatchPolicy = 'smart'
+  const requests = []
+  const close = await serve(async (params) => {
+    requests.push(params)
+    return { dispatchPolicy }
+  })
+  try {
+    const run = async (args, input) => {
+      const pending = promisify(execFile)(process.execPath, args, {
+        env: { ...process.env, DSH_BRIDGE_HOME: dir }, timeout: 10000,
+      })
+      pending.child.stdin.end(input + '\n')
+      return JSON.parse((await pending).stdout)
+    }
+    const mcp = await run(['src/main.js'], '{"method":"initialize","id":1}')
+    assert.match(mcp.result.instructions, /smart:/)
+    for (dispatchPolicy of ['manual', 'required']) {
+      const hook = await run(['src/hook.js', 'UserPromptSubmit'], '{"prompt":"private_marker"}')
+      const text = hook.hookSpecificOutput.additionalContext
+      assert(text.includes(dispatchPolicy + ':'))
+      assert.match(text, /Codex owns primary review/)
+    }
+    assert.deepEqual(requests, Array(3).fill({ name: 'bridge_policy' }))
+  } finally {
+    close()
   }
 })

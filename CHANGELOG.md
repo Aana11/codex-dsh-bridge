@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0 — 2026-12-17
+
+- 新增手动派发、智能派发（默认）与强制协作。Codex 负责主审与验收，DSH 负责编码或简单辅助工作。保留原配置和历史记录。
+- MCP 初始化、Skill 和可选的受信任钩子提供跨项目策略提示。会话指令优先，强制协作属于行为指引。升级两端后重启 DSH 并新建 Codex 会话。
+- Manual, Smart (default) and Required collaboration guide delegation across projects. Codex leads review and verification. DSH handles coding or simple support.
+- Upgrade both sides, restart DSH and open a new chat. Review optional hooks in `/hooks`. Existing preferences and sessions are preserved. [Installation and limits](https://github.com/Aana11/codex-dsh-bridge/blob/v0.2.0/README.en.md).
+
 ## 0.1.1 — 2026-12-17
 
 - 修复插件列表描述，新增中英文元数据。通过 [DSH 自定义索引](https://aana11.github.io/codex-dsh-bridge/index.json)安装和更新固定提交的 Git 包。

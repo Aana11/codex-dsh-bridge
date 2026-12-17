@@ -43,7 +43,9 @@ try {
   console.log(info.hostVersion, info.mcpVersion)
   assert.equal(info.hostVersion, pkg.version)
   assert.equal(info.mcpVersion, pkg.version)
-  const { models } = await call('dsh_models')
+  const { models, config } = await call('dsh_models')
+  assert(['manual', 'smart', 'required'].includes(config.dispatchPolicy))
+  console.log('Dispatch policy', config.dispatchPolicy)
   console.log(models.map((m) => m.id))
   const model = process.env.BRIDGE_TEST_MODEL
   if (model) {

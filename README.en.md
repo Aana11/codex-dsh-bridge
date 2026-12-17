@@ -4,7 +4,7 @@
 
 Delegate a task from Codex to a running DeepSeek Harness (DSH) instance. Codex can work on other tasks while DSH uses its own models and tools. Keep planning, model choice and final review in Codex. Inspect sessions and permissions in DSH.
 
-![The native DSH settings page showing five models across three providers](docs/models.png)
+![Dispatch policy and model settings in DSH (Chinese UI)](docs/policy.png)
 
 ## Install and start
 
@@ -47,6 +47,22 @@ Native Git updates require a full commit in the same repository. Branches, tags,
 An example prompt for Codex follows.
 
 > Ask DSH to read this repository’s package.json in read-only mode. First list the available models and select an enabled one. While it works, check the README yourself, then compare the two versions.
+
+## Dispatch policy
+
+In **codex桥接设置 → Models**, select a policy and save. New installs and upgrades default to Smart. Projects sharing the bridge directory share this setting. Model preferences, concurrency, history and sessions are retained.
+
+| Mode | How Codex coordinates work |
+| --- | --- |
+| Manual | Delegate only on explicit DSH requests. |
+| Smart (recommended) | Consider complexity, independent work, context cost and enabled models. Usually handle simple tasks locally. |
+| Required collaboration | Involve DSH in substantive development through coding or simple support. Keep Q&A and review-only requests local. |
+
+**Codex leads review, integration and final verification.** DSH can implement a module, write a test or gather specific facts. Explicit choices such as “work alone this time” or a specific model and effort override preferences within existing permissions. Report relevant connection, approval or model failures and continue independently where possible.
+
+[Implicit skill selection](https://developers.openai.com/codex/skills/) and MCP initialization provide cross-project guidance. On compatible clients review and trust SessionStart and UserPromptSubmit in [Codex hooks](https://developers.openai.com/codex/hooks/) via `/hooks`. They request only the policy from the local Host and never forward prompts or transcripts. The skill and MCP remain available without trusted hooks. Approve individual tool requests as needed.
+
+Initialization is a snapshot. Existing chats can read live `config.dispatchPolicy` through `dsh_models` after a save. Trusted hooks refresh on the next turn. These modes guide model behavior. They cannot guarantee a lookup or dispatch, or prevent direct MCP calls. MCP-only installs omit the skill and hooks.
 
 ## Configuration
 

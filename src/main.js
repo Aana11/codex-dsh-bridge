@@ -1,3 +1,4 @@
+import { currentPolicy, guidance } from './policy.js'
 import { createInterface } from 'node:readline'
 import { api } from './tools.js'
 import { invoke, version } from './ipc.js'
@@ -27,6 +28,7 @@ async function handle(line) {
         id,
         result: {
           protocolVersion: versions.includes(params?.protocolVersion) ? params.protocolVersion : versions[0],
+          instructions: guidance(await currentPolicy()),
           capabilities: { tools: {} },
           serverInfo: { name: 'dsh-bridge', version },
         },

@@ -12,7 +12,7 @@ export const home = resolve(process.env.DSH_BRIDGE_HOME || join(homedir(), '.cod
 const path = join(home, 'endpoint.json')
 const read = () => JSON.parse(readFileSync(path, 'utf8'))
 const unavailable = 'DSH Bridge disconnected. Start DSH and enable codex桥接设置. Check DSH_BRIDGE_HOME.'
-export function invoke(params) {
+export function invoke(params, timeout = 90000) {
   return new Promise((resolve, reject) => {
     let endpoint
     try {
@@ -54,7 +54,7 @@ export function invoke(params) {
         })
       },
     )
-    req.setTimeout(90000, () => req.destroy())
+    req.setTimeout(timeout, () => req.destroy())
     req.on('error', () => reject(Error(unavailable)))
     req.end(JSON.stringify(params))
   })

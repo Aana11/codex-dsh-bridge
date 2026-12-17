@@ -1,3 +1,4 @@
+import { modes } from './policy.js'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID, createHash } from 'node:crypto'
 import { mkdirSync, realpathSync, statSync } from 'node:fs'
@@ -120,20 +121,23 @@ export class Bridge {
   }
   config() {
     const row = this.db.prepare('SELECT body FROM settings WHERE id=1').get()
-    return row ? JSON.parse(row.body) : { parallel: 2, defaultModel: null, preferences: {} }
+    return { dispatchPolicy: 'smart', parallel: 2, defaultModel: null, preferences: {}, ...(row ? JSON.parse(row.body) : {}) }
   }
   async configure(c) {
     const { models } = await this.host().catalog()
     if (!Number.isInteger(c.parallel) || c.parallel < 1 || c.parallel > 32)
       throw Error('Parallel limit: 1–32')
-    const preferences = { ...this.config().preferences }
+    const current = this.config()
+    const dispatchPolicy = c.dispatchPolicy === undefined ? current.dispatchPolicy : c.dispatchPolicy
+    if (typeof dispatchPolicy !== 'string' || !Object.hasOwn(modes, dispatchPolicy)) throw Error('Invalid dispatch policy')
+    const preferences = { ...current.preferences }
     for (const m of models) {
       const p = c.preferences?.[m.id]
       if (typeof p?.enabled !== 'boolean' || (p.effort !== undefined && !m.efforts.includes(p.effort)))
         throw Error('Invalid preference: ' + m.id)
       preferences[m.id] = { enabled: p.enabled, effort: p.effort }
     }
-    const config = { parallel: c.parallel, defaultModel: c.defaultModel, preferences }
+    const config = { dispatchPolicy, parallel: c.parallel, defaultModel: c.defaultModel, preferences }
     if (c.defaultModel !== null) choose(models, config, {})
     this.db.prepare('INSERT OR REPLACE INTO settings VALUES(1,?)').run(JSON.stringify(config))
     this.tick()

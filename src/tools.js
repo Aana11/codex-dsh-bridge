@@ -20,12 +20,12 @@ export function api(bridge) {
     })
     calls[name] = run
   }
-  tool('dsh_models', 'Read live DSH models, efforts and preferences from codex桥接设置.', {}, [], () =>
+  tool('dsh_models', 'Check live config.dispatchPolicy before development delegation: manual = explicit DSH requests only, smart = use judgment, required = involve DSH for substantive development. User overrides win. Returns models, efforts and preferences.', {}, [], () =>
     bridge.models(),
   )
   tool(
     'dsh_dispatch',
-    'Queue a real external DSH agent. Only share authorized files and context. Returns immediately after admission.',
+    'Delegate bounded coding or simple support only (Codex retains primary review and final verification) to an external DSH agent after checking dsh_models. Only share authorized files and context. Returns immediately after admission.',
     {
       ...base,
       cwd: str('Absolute working directory'),
@@ -36,7 +36,7 @@ export function api(bridge) {
   )
   tool(
     'dsh_continue',
-    'Queue another turn on the latest settled task in a bridge session. Keeps folder and permission. Specify model as for dispatch.',
+    'Continue coding or simple support only. Queue another turn on the latest settled task in a bridge session. Keeps folder and permission. Specify model as for dispatch.',
     { ...base, taskId },
     ['requestKey', 'goal', 'taskId'],
     (a) => bridge.submit(a, true),

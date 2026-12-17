@@ -107,7 +107,23 @@ window.__ModuleLoader__.load({
         const choices = enabled.map((m) => option(m.id, m.id))
         if (c.defaultModel && !enabled.some((m) => m.id === c.defaultModel))
           choices.push(option(c.defaultModel, '⚠ ' + c.defaultModel))
+        const strategies = [
+          ['manual', t('手动派发', 'Manual'), t('仅在用户明确要求使用 DSH 时派发任务。', 'Dispatch only when you explicitly request DSH.')],
+          ['smart', t('智能派发（推荐）', 'Smart (recommended)'), t('由 Codex 根据任务复杂度、可并行性及模型能力自主决定是否使用 DSH。', 'Codex considers complexity, parallel work and model capabilities.')],
+          ['required', t('强制协作', 'Required collaboration'), t('开发时由 DSH 承担编码或简单任务，Codex 负责主审与最终验收。', 'DSH handles coding or simple tasks. Codex leads review and verification.')],
+        ]
         content.push(
+          h('fieldset', { style: { border: 0, borderBottom: row.borderBottom, padding: '4px 0 12px', margin: '14px 0 6px', minWidth: 0 } },
+            h('legend', { style: { fontWeight: 700, padding: 0, fontSize: 16 } }, t('任务派发策略', 'Dispatch policy')),
+            ...strategies.map(([id, label, help]) =>
+              h('label', { key: id, style: { display: 'flex', gap: 10, padding: '7px 0', cursor: 'pointer', alignItems: 'flex-start' } },
+                h('input', { type: 'radio', name: 'dispatchPolicy', value: id,
+                  checked: (c.dispatchPolicy ?? 'smart') === id, onChange: () => update({ dispatchPolicy: id }),
+                  style: { margin: '2px 0 0', width: 18, height: 18, flexShrink: 0, accentColor: 'currentColor', color: 'inherit' } }),
+                h('span', null, h('strong', null, label),
+                  h('span', { style: { ...muted, display: 'block', marginTop: 4, fontSize: 13 } }, help)),
+              )),
+          ),
           h(
             'div',
             { style: row },
@@ -291,7 +307,7 @@ window.__ModuleLoader__.load({
           'div',
           { style: { ...flex, justifyContent: 'space-between', marginBottom: 10 } },
           h('strong', { style: { fontSize: 18 } }, 'DSH Bridge'),
-          h('span', { style: muted }, 'v0.1.1'),
+          h('span', { style: muted }, 'v0.2.0'),
         ),
         h(
           'div',
