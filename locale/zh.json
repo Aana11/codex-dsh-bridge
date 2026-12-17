@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "DSH Bridge",
+    "description": "Codex 桥接插件：支持指定 DSH 模型与推理强度，异步派发任务、并行执行及会话接续。"
+  }
+}

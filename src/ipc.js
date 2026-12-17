@@ -4,6 +4,10 @@ import { randomBytes } from 'node:crypto'
 import { createServer, request } from 'node:http'
 import { readFileSync, writeFileSync, renameSync, rmSync } from 'node:fs'
 
+import manifest from '../package.json' with { type: 'json' }
+
+export const version = manifest.version
+const protocol = 1
 export const home = resolve(process.env.DSH_BRIDGE_HOME || join(homedir(), '.codex-dsh-bridge'))
 const path = join(home, 'endpoint.json')
 const read = () => JSON.parse(readFileSync(path, 'utf8'))
@@ -16,6 +20,9 @@ export function invoke(params) {
     } catch {
       return reject(Error(unavailable))
     }
+    // v0.1.0 has no handshake fields and speaks protocol 1.
+    if ((endpoint.protocol ?? 1) !== protocol)
+      return reject(Error('Incompatible bridge protocol. Update DSH Bridge in DSH and Codex, then restart.'))
     const req = request(
       {
         socketPath: endpoint.socketPath,
@@ -32,7 +39,15 @@ export function invoke(params) {
         res.on('end', () => {
           try {
             if (res.statusCode !== 200) throw Error()
-            resolve(JSON.parse(data))
+            const reply = JSON.parse(data)
+            if (params.name === 'dsh_doctor' && !reply.isError) {
+              const info = JSON.parse(reply.content[0].text)
+              info.mcpVersion = version
+              info.hostVersion = endpoint.version ?? 'legacy'
+              if (info.hostVersion !== version) info.warning = 'Update both plugins and restart.'
+              reply.content[0].text = JSON.stringify(info)
+            }
+            resolve(reply)
           } catch {
             reject(Error(unavailable))
           }
@@ -67,7 +82,7 @@ export async function serve(call) {
   await new Promise((ok, fail) => server.once('error', fail).listen(socketPath, ok))
   try {
     const tmp = path + '.' + id
-    writeFileSync(tmp, JSON.stringify({ socketPath, key, pid: process.pid }), { mode: 0o600 })
+    writeFileSync(tmp, JSON.stringify({ socketPath, key, pid: process.pid, version, protocol }), { mode: 0o600 })
     renameSync(tmp, path)
   } catch (e) {
     server.close()

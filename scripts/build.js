@@ -6,6 +6,10 @@ const json = (path) => JSON.parse(readFileSync(path, 'utf8'))
 const { version } = json('package.json')
 const plugin = json('.codex-plugin/plugin.json')
 assert.equal(plugin.version, version)
+assert.equal(json('package.json').private, undefined)
+assert.equal(json('locale/zh.json').meta.description, json('package.json').description)
+assert(readFileSync('src/client.js', 'utf8').includes(`'v${version}'`))
+assert(readFileSync('skills/dsh-bridge/SKILL.md', 'utf8').includes('dsh_doctor'))
 assert.equal(json('.agents/plugins/marketplace.json').plugins[0].name, plugin.name)
 const mcp = json('.mcp.json').mcpServers.dsh_bridge
 assert.equal(mcp.args[0], 'src/main.js')
@@ -30,6 +34,7 @@ execFileSync('git', [
   'src',
   'package.json',
   'skills',
+  'locale',
   'docs',
   'scripts',
   'tests',

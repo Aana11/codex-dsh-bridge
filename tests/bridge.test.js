@@ -183,6 +183,10 @@ test('local IPC authenticates, reconnects after restart and rejects a stale key'
   try {
     assert.deepEqual(await invoke({ message: '原生会话' }), { message: '原生会话' })
     const current = JSON.parse(readFileSync(file))
+    writeFileSync(file, JSON.stringify({ ...current, protocol: 2 }))
+    await assert.rejects(invoke({}), /Incompatible bridge protocol/)
+    writeFileSync(file, JSON.stringify({ socketPath: current.socketPath, key: current.key }))
+    assert.deepEqual(await invoke({ message: 'legacy' }), { message: 'legacy' })
     writeFileSync(file, JSON.stringify({ ...current, key: 'incorrect' }))
     await assert.rejects(invoke({}), /disconnected/)
     writeFileSync(file, JSON.stringify(current))

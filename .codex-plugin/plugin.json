@@ -1,6 +1,6 @@
 {
   "name": "dsh-bridge",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Delegate asynchronous tasks to DeepSeek Harness with explicit model, effort and permission controls.",
   "skills": "./skills/",
   "mcpServers": "./.mcp.json",

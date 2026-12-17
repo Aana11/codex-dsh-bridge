@@ -15,8 +15,54 @@ jobs:
           node-version: 24
       - run: npm test
       - run: npm run build
+      - run: npm pack --ignore-scripts --pack-destination dist
+      - run: node scripts/index.js
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Linux'
         with:
           name: plugin
           path: dist/*
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: check
+    runs-on: ubuntu-latest
+    concurrency: bridge-release
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          git merge-base --is-ancestor HEAD origin/main
+          if git show-ref --verify --quiet refs/remotes/origin/stable; then
+            git merge-base --is-ancestor origin/stable HEAD
+          fi
+          node scripts/index.js
+          npm run build
+          npm pack --ignore-scripts --pack-destination dist
+          cp site/index.json dist/
+          (cd dist && sha256sum *.tgz index.json > SHA256SUMS && cat *.zip.sha256 >> SHA256SUMS)
+          awk '/^## / { if (found) exit; found=1 } found' CHANGELOG.md > notes.md
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md
+          fi
+          git push origin HEAD:refs/heads/stable
+      - uses: actions/deploy-pages@v4
+        id: pages

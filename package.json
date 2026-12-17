@@ -1,7 +1,6 @@
 {
   "name": "codex-dsh-bridge",
-  "version": "0.1.0",
-  "private": true,
+  "version": "0.1.1",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -16,11 +15,16 @@
   },
   "exports": {
     ".": "./src/plugin.js",
-    "./client": "./src/client.js"
+    "./client": "./src/client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json"
   },
   "files": [
     "src",
-    "cordis.patch.yml"
+    "cordis.patch.yml",
+    "locale",
+    "README.en.md",
+    "CHANGELOG.md"
   ],
   "dsh": {
     "bundle": {
@@ -33,5 +37,24 @@
         "@deepseek-ai/dsh-client-ui-settings"
       ]
     }
+  },
+  "description": "Codex 桥接插件：支持指定 DSH 模型与推理强度，异步派发任务、并行执行及会话接续。",
+  "author": "Aana11",
+  "homepage": "https://github.com/Aana11/codex-dsh-bridge",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Aana11/codex-dsh-bridge.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Aana11/codex-dsh-bridge/issues"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "codex",
+    "deepseek-harness",
+    "mcp"
+  ],
+  "publishConfig": {
+    "access": "public"
   }
 }

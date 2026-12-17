@@ -38,6 +38,11 @@ try {
     if (r.isError) throw Error(r.content[0].text)
     return JSON.parse(r.content[0].text)
   }
+  const { default: pkg } = await import('../package.json', { with: { type: 'json' } })
+  const info = await call('dsh_doctor')
+  console.log(info.hostVersion, info.mcpVersion)
+  assert.equal(info.hostVersion, pkg.version)
+  assert.equal(info.mcpVersion, pkg.version)
   const { models } = await call('dsh_models')
   console.log(models.map((m) => m.id))
   const model = process.env.BRIDGE_TEST_MODEL
@@ -53,7 +58,7 @@ try {
     const done = await call('dsh_wait', { taskId, seconds: 60 })
     console.log(done.state, done.actual, done.result, done.error)
     assert.equal(done.state, 'completed')
-    assert.match(done.result, /codex-dsh-bridge.*0\.1\.0/s)
+    assert(done.result.includes(pkg.name) && done.result.includes(pkg.version))
   }
 } finally {
   child.stdin.end()

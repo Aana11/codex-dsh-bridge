@@ -1,6 +1,6 @@
 import { createInterface } from 'node:readline'
 import { api } from './tools.js'
-import { invoke } from './ipc.js'
+import { invoke, version } from './ipc.js'
 const { tools } = api()
 async function call(params) {
   try {
@@ -28,7 +28,7 @@ async function handle(line) {
         result: {
           protocolVersion: versions.includes(params?.protocolVersion) ? params.protocolVersion : versions[0],
           capabilities: { tools: {} },
-          serverInfo: { name: 'dsh-bridge', version: '0.1.0' },
+          serverInfo: { name: 'dsh-bridge', version },
         },
       })
     case 'ping':
