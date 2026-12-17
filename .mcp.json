@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "dsh_bridge": {
+      "command": "node",
+      "args": ["src/main.js"],
+      "cwd": "./",
+      "startup_timeout_sec": 30,
+      "tool_timeout_sec": 120,
+      "env_vars": ["DSH_HOME", "DSH_BRIDGE_HOME", "PATH"]
+    }
+  }
+}

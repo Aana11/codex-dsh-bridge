@@ -1,0 +1,113 @@
+# DSH Bridge
+
+[简体中文](README.md) · [Download](https://github.com/Aana11/codex-dsh-bridge/releases/download/v0.1.0/codex-dsh-bridge-0.1.0.zip) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md)
+
+Delegate a task from Codex to a running DeepSeek Harness (DSH) instance. Codex can work on other tasks while DSH uses its own models and tools. Keep planning, model choice and final review in Codex. Inspect sessions and permissions in DSH.
+
+![The native DSH settings page showing five models across three providers](docs/models.png)
+
+## Install and start
+
+Use an existing configured DSH installation, a plugin-capable Codex CLI and Node.js 24+. Check `dsh --version`, `codex plugin --help` and `node -v`. No runtime npm packages are required.
+
+Extract the [v0.1.0 ZIP](https://github.com/Aana11/codex-dsh-bridge/releases/download/v0.1.0/codex-dsh-bridge-0.1.0.zip) to a permanent location after verifying the [SHA-256 checksum](https://github.com/Aana11/codex-dsh-bridge/releases/download/v0.1.0/codex-dsh-bridge-0.1.0.zip.sha256). Enter the directory containing `package.json`. Alternatively, check out the same release.
+
+```sh
+git clone --branch v0.1.0 --depth 1 https://github.com/Aana11/codex-dsh-bridge.git
+cd codex-dsh-bridge
+```
+
+Run these commands there. DSH links the current directory into the desktop profile. Codex installs a local marketplace plugin with the MCP server and skill. Keep the directory and use trusted releases only.
+
+```sh
+dsh plugin --profile desktop add link:. --ignore-scripts
+codex plugin marketplace add .
+codex plugin add dsh-bridge@dsh-bridge-local
+```
+
+Open DSH → Settings → **codex桥接设置**. If it does not appear, save work and restart DSH. Start a fresh Codex conversation. Run `node src/main.js doctor` from the installation directory or ask Codex to call `dsh_doctor`. Keep DSH running. Web-only users can replace desktop with web. Enable the bridge in just one Host per data directory.
+
+An example prompt for Codex follows.
+
+> Ask DSH to read this repository’s package.json in read-only mode. First list the available models and select an enabled one. While it works, check the README yourself, then compare the two versions.
+
+## Configuration
+
+- **Models** reads live providers, models, badges, descriptions and supported reasoning efforts. Hover a name for details. Unsupported or undeclared effort choices stay unavailable. Refresh after changing models in DSH. Refresh discards unsaved changes.
+- Enable or disable models individually, select default efforts and a dispatch model, and set a parallel limit of 1–32 (initially 2). Save to apply settings to new tasks. Queued tasks keep their selection and recheck availability before launch. Reducing the limit leaves active tasks alone.
+- Model and effort each follow explicit user choice, Codex choice, then panel defaults. DSH supplies any remaining effort default. With “Let Codex choose”, the caller must provide a model ID. Missing or disabled models, unsupported efforts and detected request mismatches produce errors. Catalog presence does not guarantee working credentials or quota.
+- **Tasks** shows the latest 100 jobs. Expand a row for IDs, folder, permission, result, error and cancellation. **Connection** verifies the catalog, permissions and model selection in a blank read-only session without sending a model request.
+
+## Tools
+
+| Tool | Purpose |
+| --- | --- |
+| `dsh_models` | Read the live catalog and bridge settings |
+| `dsh_dispatch` | Enqueue work asynchronously and get a taskId |
+| `dsh_status` | Inspect progress by taskId or list recent summaries |
+| `dsh_wait` | Wait 1–60 seconds, default 30, returning current state on timeout |
+| `dsh_continue` | Add a new turn using the latest settled taskId for a session |
+| `dsh_cancel` | Request cancellation and poll for confirmation |
+| `dsh_doctor` | Probe the connection and catalog. Use `probe: true` to check readiness |
+
+Example arguments for `dsh_dispatch` follow. Use a real absolute folder, a unique key and an ID from your own catalog.
+
+```json
+{
+  "requestKey": "check-version-001",
+  "cwd": "D:\\projects\\example",
+  "goal": "Read package.json. Return only the package name and version.",
+  "context": "Pre-release consistency check.",
+  "permission": "read-only",
+  "model": "opencode-go/deepseek-v4.1-flash",
+  "effort": "low"
+}
+```
+
+Put explicit user choices in `userModel` and `userEffort`. Use `model` and `effort` for Codex choices. Retry a transport failure with identical arguments and the same requestKey. Assign a new key to each new instruction. Call `dsh_wait` with `{"taskId":"<id>","seconds":20}`. To continue, pass the following to `dsh_continue`. It keeps the folder and permission and resolves model settings for the new turn.
+
+```json
+{"taskId":"<id>","requestKey":"check-version-002","model":"opencode-go/deepseek-v4.1-flash","goal":"Now compare this with the version in README."}
+```
+
+## Architecture and boundaries
+
+```text
+Codex → stdio MCP → Windows named pipe / Unix socket → DSH Host plugin
+                                                      ├─ models, agents, workspaces and sessions
+                                                      ├─ SQLite preferences and jobs
+                                                      └─ native DSH settings
+```
+
+- The Host reuses or creates a workspace for the canonical directory and attaches the session to the sidebar. Agents share files. Chat context comes from the submitted goal, optional context and DSH session. There is no automatic branching, file copying or Git isolation. Avoid overlapping writes.
+- Default access is `read-only`. Use `workspace-write` only when authorized. The bridge applies DSH presets to new sessions and denies operations needing extra approval. It checks sandbox and approval events before submitting. DSH enforces its own policy. Codex sandbox rules and approvals do not automatically cross process boundaries. Enable only for trusted projects. Avoid manual model changes, permission changes or extra prompts in active delegated sessions.
+- The Codex plugin exposes MCP tools and a skill. This version has no public registration path for external tasks as built-in Codex subagent cards. Progress polls DSH session events roughly every 0.65 seconds for steps, tools and text results. There is no token stream. States are waiting, running, completed, failed, cancelled and disconnected.
+- The bridge persists a delivery marker before sending a prompt. Recovery reads events by original request ID without automatic replay. An interrupted Host can leave a failed turn. Inspect partial work before continuing. If delivery is uncertain, retain the original key and investigate. Only sessions created through this bridge are eligible.
+- State lives in `~/.codex-dsh-bridge`. Set `DSH_BRIDGE_HOME` identically on both sides to override it. One DSH Host owns the directory. Codex conversations under the same account share records. SQLite stores paths, results and pending instructions in plain text. DSH retains sessions independently. Keep endpoint files, databases and logs private.
+
+## Troubleshooting
+
+![Native connection diagnostic](docs/diagnostic.png)
+
+**Missing tools?** Check `codex plugin list`, Node on PATH and a fresh chat. For MCP-only compatibility use `codex mcp add dsh_bridge -- node /absolute/path/to/src/main.js` instead of installing the Codex plugin.
+
+**Disconnected?** Check that DSH is running with the plugin enabled and both ends use the same OS account and state directory. Query the original taskId after reconnecting. The settings diagnostic checks the Host. The CLI also tests local IPC. Only a live dispatch verifies inference.
+
+**Remove or upgrade?** Wait for tasks to finish, then run `codex plugin remove dsh-bridge@dsh-bridge-local`, `codex plugin marketplace remove dsh-bridge-local` and `dsh plugin --profile desktop remove codex-dsh-bridge`. To upgrade, reinstall from the new release directory. Bridge history and DSH sessions remain.
+
+## Compatibility and testing
+
+Windows tested with Codex CLI 0.178.0-alpha.5, DSH 0.3.0-rc.3 and Node 24.16. Checks covered Codex App Server calls, native settings and sidebar, discovery, parallel work, workspace writes, read-only rejection, cancellation and continuation. A separate DSH test instance covered forced interruption, recovery and deduplication. macOS and Linux use Unix sockets and still need real-client acceptance. DSH preview APIs may change. See [Contributing](CONTRIBUTING.md).
+
+## References and license
+
+Built against [Codex plugins](https://developers.openai.com/plugins/build/plugins), [MCP](https://developers.openai.com/codex/mcp/) and [DSH source](https://github.com/deepseek-ai/DeepSeek-Harness/tree/d87fa15ef2c744cab21b4684eb7bd3d882c36a39). These MIT projects informed the design. The bridge is independently implemented and redistributes no code or assets from them.
+
+| Project | Design reference |
+| --- | --- |
+| [dsh-in-codex](https://github.com/more-nico/dsh-in-codex/tree/9e8b590) | Asynchronous delegation and skill guidance |
+| [dsh-crew](https://github.com/ZSeven-W/dsh-crew/tree/b00cc6d) | In-Host execution and task management |
+| [dsh-subagent-bridge](https://github.com/Dogtiti/dsh-subagent-bridge/tree/8d7c159) | Event correlation, workspace membership and session-local models |
+| [cospan](https://github.com/keli-wen/cospan/tree/84e9959) | Marketplace layout and external runtime boundaries |
+
+[MIT](LICENSE). Independent community project, unaffiliated with OpenAI or DeepSeek.

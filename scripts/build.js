@@ -1,0 +1,45 @@
+import { readFileSync, mkdirSync, writeFileSync, readdirSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import assert from 'node:assert/strict'
+const json = (path) => JSON.parse(readFileSync(path, 'utf8'))
+const { version } = json('package.json')
+const plugin = json('.codex-plugin/plugin.json')
+assert.equal(plugin.version, version)
+assert.equal(json('.agents/plugins/marketplace.json').plugins[0].name, plugin.name)
+const mcp = json('.mcp.json').mcpServers.dsh_bridge
+assert.equal(mcp.args[0], 'src/main.js')
+for (const file of readdirSync('src').filter((f) => f.endsWith('.js')))
+  execFileSync(process.execPath, ['--check', 'src/' + file])
+mkdirSync('dist', { recursive: true })
+const name = 'codex-dsh-bridge-' + version + '.zip'
+const file = 'dist/' + name
+// Git's ZIP writer ships tracked, reviewed files from the exact commit only.
+execFileSync('git', [
+  'archive',
+  '--format=zip',
+  '--prefix=codex-dsh-bridge/',
+  '-o',
+  file,
+  'HEAD',
+  '--',
+  '.agents',
+  '.codex-plugin',
+  '.mcp.json',
+  'cordis.patch.yml',
+  'src',
+  'package.json',
+  'skills',
+  'docs',
+  'scripts',
+  'tests',
+  'LICENSE',
+  'README.md',
+  'README.en.md',
+  'SECURITY.md',
+  'CHANGELOG.md',
+  'CONTRIBUTING.md',
+])
+const hash = createHash('sha256').update(readFileSync(file)).digest('hex')
+writeFileSync(file + '.sha256', hash + '  ' + name + '\n')
+console.log(name, hash)
