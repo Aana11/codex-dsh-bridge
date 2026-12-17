@@ -170,3 +170,30 @@ test('MCP stdio lists seven tools and reports missing DSH', () => {
   assert.equal(replies[1].result.tools.length, 7)
   assert.equal(replies[2].result.isError, true)
 })
+test('local IPC authenticates, reconnects after restart and rejects a stale key', async () => {
+  const { readFileSync, writeFileSync } = await import('node:fs')
+  const dir = temp()
+  const old = process.env.DSH_BRIDGE_HOME
+  process.env.DSH_BRIDGE_HOME = dir
+  const { serve, invoke } = await import('../src/ipc.js')
+  if (old === undefined) delete process.env.DSH_BRIDGE_HOME
+  else process.env.DSH_BRIDGE_HOME = old
+  const file = join(dir, 'endpoint.json')
+  const close = await serve(async ({ message }) => ({ message }))
+  try {
+    assert.deepEqual(await invoke({ message: '原生会话' }), { message: '原生会话' })
+    const current = JSON.parse(readFileSync(file))
+    writeFileSync(file, JSON.stringify({ ...current, key: 'incorrect' }))
+    await assert.rejects(invoke({}), /disconnected/)
+    writeFileSync(file, JSON.stringify(current))
+  } finally {
+    close()
+  }
+  await assert.rejects(invoke({}), /disconnected/)
+  const restart = await serve(async () => ({ ready: true }))
+  try {
+    assert.deepEqual(await invoke({}), { ready: true })
+  } finally {
+    restart()
+  }
+})

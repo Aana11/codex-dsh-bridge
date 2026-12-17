@@ -105,9 +105,9 @@ Built against [Codex plugins](https://developers.openai.com/plugins/build/plugin
 
 | Project | Design reference |
 | --- | --- |
-| [dsh-in-codex](https://github.com/more-nico/dsh-in-codex/tree/9e8b590) | Asynchronous delegation and skill guidance |
-| [dsh-crew](https://github.com/ZSeven-W/dsh-crew/tree/b00cc6d) | In-Host execution and task management |
-| [dsh-subagent-bridge](https://github.com/Dogtiti/dsh-subagent-bridge/tree/8d7c159) | Event correlation, workspace membership and session-local models |
-| [cospan](https://github.com/keli-wen/cospan/tree/84e9959) | Marketplace layout and external runtime boundaries |
+| [dsh-in-codex](https://github.com/more-nico/dsh-in-codex/tree/9e8b590b099d2865c78cc23f0da014b9df3c0486) | Asynchronous delegation and skill guidance |
+| [dsh-crew](https://github.com/ZSeven-W/dsh-crew/tree/b00cc6d039cdecf8563b8863aa4b5404285f6e83) | In-Host execution and task management |
+| [dsh-subagent-bridge](https://github.com/Dogtiti/dsh-subagent-bridge/tree/8d7c1594b6d7ebcc9e7b4fabae77b33ebc02661b) | Event correlation, workspace membership and session-local models |
+| [cospan](https://github.com/keli-wen/cospan/tree/84e99592dacbd4c4fd64e4a0b8c4509a0bbd5bd7) | Marketplace layout and external runtime boundaries |
 
 [MIT](LICENSE). Independent community project, unaffiliated with OpenAI or DeepSeek.

@@ -105,9 +105,9 @@ Windows 实测 Codex CLI 0.178.0-alpha.5、DSH 0.3.0-rc.3、Node 24.16。验证�
 
 | 项目 | 参考内容 |
 | --- | --- |
-| [dsh-in-codex](https://github.com/more-nico/dsh-in-codex/tree/9e8b590) | 异步任务和 Codex 技能 |
-| [dsh-crew](https://github.com/ZSeven-W/dsh-crew/tree/b00cc6d) | Host 内执行和任务管理 |
-| [dsh-subagent-bridge](https://github.com/Dogtiti/dsh-subagent-bridge/tree/8d7c159) | 会话事件关联、工作区归属和会话级选模 |
-| [cospan](https://github.com/keli-wen/cospan/tree/84e9959) | 插件市场结构和外部运行时边界 |
+| [dsh-in-codex](https://github.com/more-nico/dsh-in-codex/tree/9e8b590b099d2865c78cc23f0da014b9df3c0486) | 异步任务和 Codex 技能 |
+| [dsh-crew](https://github.com/ZSeven-W/dsh-crew/tree/b00cc6d039cdecf8563b8863aa4b5404285f6e83) | Host 内执行和任务管理 |
+| [dsh-subagent-bridge](https://github.com/Dogtiti/dsh-subagent-bridge/tree/8d7c1594b6d7ebcc9e7b4fabae77b33ebc02661b) | 会话事件关联、工作区归属和会话级选模 |
+| [cospan](https://github.com/keli-wen/cospan/tree/84e99592dacbd4c4fd64e4a0b8c4509a0bbd5bd7) | 插件市场结构和外部运行时边界 |
 
 [MIT](LICENSE) · 社区项目，与 OpenAI、DeepSeek 无官方隶属关系。
