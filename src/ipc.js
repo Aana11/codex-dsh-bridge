@@ -23,6 +23,8 @@ export function invoke(params, timeout = 90000) {
     // v0.1.0 has no handshake fields and speaks protocol 1.
     if ((endpoint.protocol ?? 1) !== protocol)
       return reject(Error('Incompatible bridge protocol. Update DSH Bridge in DSH and Codex, then restart.'))
+    if ((params.arguments?.mode != null || params.arguments?.userMode != null) && !endpoint.agentModes)
+      return reject(Error('Update the DSH Bridge Host before specifying a mode.'))
     const req = request(
       {
         socketPath: endpoint.socketPath,
@@ -82,7 +84,7 @@ export async function serve(call) {
   await new Promise((ok, fail) => server.once('error', fail).listen(socketPath, ok))
   try {
     const tmp = path + '.' + id
-    writeFileSync(tmp, JSON.stringify({ socketPath, key, pid: process.pid, version, protocol }), { mode: 0o600 })
+    writeFileSync(tmp, JSON.stringify({ socketPath, key, pid: process.pid, version, protocol, agentModes: true }), { mode: 0o600 })
     renameSync(tmp, path)
   } catch (e) {
     server.close()

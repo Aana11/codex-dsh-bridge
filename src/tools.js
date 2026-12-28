@@ -6,6 +6,8 @@ export function api(bridge) {
     goal: str('Task objective'),
     context: str('Authorized context only'),
     userModel: str('Exact provider/model specified by user, highest priority'),
+    userMode: str('Map the user-requested agent mode to its live ID from dsh_models.modes. Overrides mode.'),
+    mode: str('Codex choice of DSH mode ID before config.defaultMode. Omit to inherit.'),
     userEffort: str('Exact user-specified effort, highest priority'),
     model: str('Codex choice of provider/model, before panel default'),
     effort: str('Codex effort choice, before panel preference'),
@@ -20,7 +22,7 @@ export function api(bridge) {
     })
     calls[name] = run
   }
-  tool('dsh_models', 'Check live config.dispatchPolicy before development delegation: manual = explicit DSH requests only, smart = use judgment, required = involve DSH for substantive development. User overrides win. Returns models, efforts and preferences.', {}, [], () =>
+  tool('dsh_models', 'Check live config.dispatchPolicy before development delegation: manual = explicit DSH requests only, smart = use judgment, required = involve DSH for substantive development. User overrides win. Returns models, efforts, available agent modes (including custom IDs) and preferences.', {}, [], () =>
     bridge.models(),
   )
   tool(
@@ -36,7 +38,7 @@ export function api(bridge) {
   )
   tool(
     'dsh_continue',
-    'Continue coding or simple support only. Queue another turn on the latest settled task in a bridge session. Keeps folder and permission. Specify model as for dispatch.',
+    'Continue coding or simple support only. Queue another turn on the latest settled task in a bridge session. Keeps folder, permission and mode. A different mode requires a new task. Specify model as for dispatch.',
     { ...base, taskId },
     ['requestKey', 'goal', 'taskId'],
     (a) => bridge.submit(a, true),

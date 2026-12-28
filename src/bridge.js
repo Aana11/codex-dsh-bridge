@@ -18,6 +18,14 @@ export function choose(models, config, args) {
     throw Error('Unsupported effort for ' + id + ': ' + effort)
   return { provider: m.provider, model: m.model, effort }
 }
+export function chooseMode(roster, config, args, parent) {
+  const requested = args.userMode ?? args.mode
+  if (parent?.mode && requested != null && requested !== parent.mode)
+    throw Error('Session mode is locked to ' + parent.mode + '. Start a new task to change mode.')
+  const id = requested ?? (parent ? parent.mode : config.defaultMode ?? roster?.find((p) => p.isDefault)?.id)
+  if (id != null && !roster?.some((p) => p.id === id)) throw Error('DSH mode unavailable: ' + id)
+  return id
+}
 export function reduce(job, events) {
   for (const { type, data: d, seq } of events) {
     if (seq <= job.cursor) continue
@@ -121,10 +129,10 @@ export class Bridge {
   }
   config() {
     const row = this.db.prepare('SELECT body FROM settings WHERE id=1').get()
-    return { dispatchPolicy: 'smart', parallel: 2, defaultModel: null, preferences: {}, ...(row ? JSON.parse(row.body) : {}) }
+    return { dispatchPolicy: 'smart', parallel: 2, defaultModel: null, defaultMode: null, preferences: {}, ...(row ? JSON.parse(row.body) : {}) }
   }
   async configure(c) {
-    const { models } = await this.host().catalog()
+    const { models, modes: roster } = await this.host().catalog()
     if (!Number.isInteger(c.parallel) || c.parallel < 1 || c.parallel > 32)
       throw Error('Parallel limit: 1–32')
     const current = this.config()
@@ -137,7 +145,9 @@ export class Bridge {
         throw Error('Invalid preference: ' + m.id)
       preferences[m.id] = { enabled: p.enabled, effort: p.effort }
     }
-    const config = { dispatchPolicy, parallel: c.parallel, defaultModel: c.defaultModel, preferences }
+    const defaultMode = c.defaultMode === undefined ? current.defaultMode : c.defaultMode
+    if (defaultMode !== null) chooseMode(roster, { defaultMode }, {})
+    const config = { dispatchPolicy, defaultMode, parallel: c.parallel, defaultModel: c.defaultModel, preferences }
     if (c.defaultModel !== null) choose(models, config, {})
     this.db.prepare('INSERT OR REPLACE INTO settings VALUES(1,?)').run(JSON.stringify(config))
     this.tick()
@@ -147,11 +157,12 @@ export class Bridge {
     return { ...(await this.host().catalog()), config: this.config() }
   }
   async doctor(probe = false) {
-    const { models, failures } = await this.models()
+    const { models, modes: roster, failures } = await this.models()
     const report = {
       connection: 'ok',
       protocol: 'models/catalog',
       models: models.length,
+      modes: roster?.length ?? 0,
       failures,
       dispatch: 'untested',
     }
@@ -162,12 +173,14 @@ export class Bridge {
       )
       if (!m) throw Error('No enabled model')
       const job = {
-        ...choose(models, this.config(), { model: m.id }),
+        ...choose(models, c, { model: m.id }),
+        mode: chooseMode(roster, c, {}),
         permission: 'read-only',
         cwd: this.home,
         probe: true,
       }
       await this.host().prepare(job, () => {})
+      report.mode = job.mode
       report.dispatch = 'Session created, permissions verified, model selected. No prompt sent.'
     }
     return report
@@ -210,7 +223,7 @@ export class Bridge {
     if (!isAbsolute(path) || !statSync(path).isDirectory()) throw Error('Expected absolute working directory')
     const cwd = realpathSync(path)
     if (cwd !== path && parent) throw Error('Working directory changed')
-    const { models } = await this.host(permission).catalog()
+    const { models, modes: roster } = await this.host(permission).catalog()
     return this.transaction(() => {
       const replay = existing()
       if (replay) return replay
@@ -222,7 +235,8 @@ export class Bridge {
           .get(parent.sessionId)
         if (latest.id !== parent.taskId) throw Error('Use the latest taskId for this session')
       }
-      const target = choose(models, this.config(), a)
+      const config = this.config()
+      const target = choose(models, config, a)
       const j = {
         taskId: randomUUID(),
         sessionId: parent?.sessionId,
@@ -230,6 +244,7 @@ export class Bridge {
         permission,
         cwd,
         ...target,
+        mode: chooseMode(roster, config, a, parent),
         prompt: a.goal + (a.context ? '\n\nContext:\n' + a.context : ''),
         created: Date.now(),
         state: 'waiting',
@@ -302,7 +317,8 @@ export class Bridge {
     if (!j.sent) {
       j.progress = 'Preparing session'
       save()
-      const { models } = await host.catalog()
+      const { models, modes: roster } = await host.catalog()
+      if (j.mode != null) chooseMode(roster, {}, j)
       choose(models, this.config(), { model: j.provider + '/' + j.model, effort: j.effort })
       j.cursor = await host.prepare(j, save)
       if (this.closed) return

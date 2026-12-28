@@ -4,7 +4,7 @@ import { mkdtempSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { Bridge, choose, reduce } from '../src/bridge.js'
+import { Bridge, choose, chooseMode, reduce } from '../src/bridge.js'
 import { Host, Offline } from '../src/host.js'
 import { spawnSync } from 'node:child_process'
 
@@ -214,13 +214,13 @@ test('legacy configuration defaults to smart and survives policy changes and res
     for (const dispatchPolicy of ['smart', 'manual', 'required']) {
       if (dispatchPolicy !== 'smart') await bridge.configure({ ...config, dispatchPolicy })
       const result = await call({ name: 'dsh_models' })
-      assert.deepEqual(JSON.parse(result.content[0].text).config, { ...config, dispatchPolicy })
+      assert.deepEqual(JSON.parse(result.content[0].text).config, { ...config, defaultMode: null, dispatchPolicy })
     }
     await assert.rejects(bridge.configure({ ...config, dispatchPolicy: 'constructor' }), /Invalid dispatch/)
     await bridge.configure(config)
     bridge.close()
     bridge = new Bridge(home, factory)
-    assert.deepEqual(bridge.config(), { ...config, dispatchPolicy: 'required' })
+    assert.deepEqual(bridge.config(), { ...config, defaultMode: null, dispatchPolicy: 'required' })
   } finally {
     bridge.close()
   }
@@ -276,5 +276,81 @@ test('a running Host supplies fresh policy to hooks and MCP without exposing the
     assert.deepEqual(requests, Array(3).fill({ name: 'bridge_policy' }))
   } finally {
     close()
+  }
+})
+
+test('mode precedence, locked continuations and unavailable choices', () => {
+  const roster = [{ id: 'standard', isDefault: true }, { id: 'chat' }, { id: 'custom' }]
+  const pick = (args, parent) => chooseMode(roster, { defaultMode: 'custom' }, args, parent)
+  assert.equal(chooseMode(roster, {}, {}), 'standard')
+  assert.equal(pick({}), 'custom')
+  assert.equal(pick({ mode: 'chat' }), 'chat')
+  assert.equal(pick({ userMode: 'standard', mode: 'chat' }), 'standard')
+  assert.equal(pick({}, { mode: 'chat' }), 'chat')
+  assert.equal(pick({}, { sessionId: 'legacy' }), undefined)
+  assert.throws(() => pick({ userMode: 'deleted', mode: 'chat' }), /unavailable/)
+  assert.throws(() => pick({ mode: 'custom' }, { mode: 'chat' }), /locked/)
+})
+
+test('live presets exclude broken entries, preserve settings and reject removed defaults', async () => {
+  let presets = [{ id: 'custom', name: 'My mode' }, { id: 'broken', broken: 'failed' }]
+  const ctx = {
+    modelController: { catalog: () => ({ groups: [] }) },
+    agentPresets: { list: () => presets, defaultId: 'custom' },
+    sessionController: {},
+  }
+  const home = temp()
+  const open = () => new Bridge(home, () => new Host({ get: key => ctx[key] }))
+  let b = open()
+  try {
+    assert.deepEqual((await b.models()).modes, [
+      { id: 'custom', name: 'My mode', description: undefined, isDefault: true },
+    ])
+    const settings = { parallel: 1, preferences: {}, defaultModel: null }
+    await b.configure({ ...settings, defaultMode: 'custom' })
+    b.close()
+    b = open()
+    assert.equal((await b.configure(settings)).defaultMode, 'custom')
+    presets = []
+    assert.deepEqual((await b.models()).modes, [])
+    await assert.rejects(b.configure(settings), /mode unavailable/)
+    assert.equal((await b.configure({ ...settings, defaultMode: null })).defaultMode, null)
+  } finally {
+    b.close()
+  }
+})
+
+test('forward mode to DSH and reject a different session preset before sending', async () => {
+  const ctx = {
+    agentPresets: { presetForSession: () => 'standard' },
+    workspaceRegistry: { resolveByPath: () => ({ id: 'workspace' }) },
+    permissionPresets: { set() {} },
+    approval: { setPolicy() {} },
+    llm: { resolveCallConfig() {} },
+    sessionController: {
+      create(args) {
+        assert.deepEqual(args, { workspaceId: 'workspace', agentPreset: 'chat' })
+        return { sessionId: 's' }
+      },
+      resolveAgent: () => ({ agent: {
+        model: { select() {} },
+        session: { snapshotEvents: () => [
+          { type: 'sandbox/mode', data: { mode: 'read-only' } },
+          { type: 'approval/policy', data: { policy: 'never' } },
+          { type: 'model/selection', data: { provider: 'p', model: 'a' } },
+        ] },
+      } }),
+    },
+  }
+  const host = new Host({ get: key => ctx[key] })
+  const job = { mode: 'chat', permission: 'read-only', provider: 'p', model: 'a' }
+  await assert.rejects(host.prepare(job, () => {}), /mode mismatch/)
+})
+
+test('read DSH 0.4 events and legacy page responses', async () => {
+  for (const method of ['events', 'page']) {
+    const controller = { [method]: () => ({ records: [{ event: { seq: 3 } }], hasMore: false }) }
+    const host = new Host({ get: () => controller })
+    assert.deepEqual(await host.events('s', 2), [{ seq: 3 }])
   }
 })

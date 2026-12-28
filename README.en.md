@@ -97,6 +97,8 @@ Example arguments for `dsh_dispatch` follow. Use a real absolute folder, a uniqu
 }
 ```
 
+Default mode lists live DSH agent presets including custom ones. Read IDs from `dsh_models.modes`. New tasks use `userMode` (explicit user choice), then `mode` (Codex choice), then the panel default, then DSH's own default. An unavailable choice blocks dispatch. Continuations keep the original mode. Start a new task to change it.
+
 Put explicit user choices in `userModel` and `userEffort`. Use `model` and `effort` for Codex choices. Retry a transport failure with identical arguments and the same requestKey. Assign a new key to each new instruction. Call `dsh_wait` with `{"taskId":"<id>","seconds":20}`. To continue, pass the following to `dsh_continue`. It keeps the folder and permission and resolves model settings for the new turn.
 
 ```json

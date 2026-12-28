@@ -20,13 +20,14 @@ export class Host {
       case 'models/catalog':
         return this.get('modelController').catalog()
       case 'session/create': {
-        if (r.probe) return controller.create({ cwd: r.cwd })
+        const agentPreset = r.mode
+        if (r.probe) return controller.create({ cwd: r.cwd, agentPreset })
         const registry = this.get('workspaceRegistry')
         const workspace = (await registry.resolveByPath(r.cwd)) ?? (await registry.create(r.cwd))
-        return controller.create({ workspaceId: workspace.id })
+        return controller.create({ workspaceId: workspace.id, agentPreset })
       }
       case 'session/page':
-        return controller.page(r, signal)
+        return typeof controller.events === 'function' ? controller.events(r, signal) : controller.page(r, signal)
       case 'session/prompt':
         return controller.prompt(r, signal)
       case 'session/cancel':
@@ -51,7 +52,11 @@ export class Host {
         badge: m.badge?.text,
       })),
     )
-    return { models, failures: c.failures?.map((f) => f.provider ?? f.id ?? 'provider unavailable') ?? [] }
+    const registry = this.ctx.get('agentPresets')
+    const modes = registry ? (await registry.list())
+      .filter((p) => p.broken == null)
+      .map(({ id, name, description }) => ({ id, name, description, isDefault: id === registry.defaultId })) : []
+    return { models, modes, failures: c.failures?.map((f) => f.provider ?? f.id ?? 'provider unavailable') ?? [] }
   }
   async events(sessionId, after = -1) {
     const address = { kind: 'session', sessionId }
@@ -69,7 +74,7 @@ export class Host {
   async prepare(job, save) {
     const fresh = !job.sessionId
     if (fresh) {
-      const { sessionId } = await this.rpc('session/create', { cwd: job.cwd, probe: job.probe })
+      const { sessionId } = await this.rpc('session/create', { cwd: job.cwd, probe: job.probe, mode: job.mode })
       if (!sessionId) throw Error('session/create: missing sessionId')
       job.sessionId = sessionId
       save()
@@ -95,6 +100,10 @@ export class Host {
     const selected = agent.session.snapshotEvents().findLast((e) => e.type === 'model/selection')?.data
     if (Object.keys(target).some((k) => target[k] !== selected?.[k]))
       throw Error('DSH changed requested selection. Prompt withheld.')
+    const actualMode = this.ctx.get('agentPresets')?.presetForSession?.(agent.session)
+    if (job.mode != null && actualMode !== job.mode)
+      throw Error('DSH mode mismatch. Prompt withheld. Start a new task to change mode.')
+    job.mode = actualMode
     return history.at(-1)?.seq ?? -1
   }
 }

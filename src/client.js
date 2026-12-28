@@ -101,12 +101,24 @@ window.__ModuleLoader__.load({
         setMsg('')
         setData({ ...data, config: { ...c, ...patch } })
       }
+      const modeNames = new Map([
+        ['standard', t('标准模式', 'Standard mode')],
+        ['chat', t('聊天模式', 'Chat mode')],
+        ['ptc', t('PTC 模式', 'PTC mode')],
+        ['minimal', t('极简模式', 'Minimal mode')],
+        ['cordis', t('创造模式', 'Creator mode')],
+      ])
+      const roster = data?.modes ?? []
+      const modeLabel = (id) => roster.find((p) => p.id === id)?.name || modeNames.get(id) || id
       const content = []
       if (tab === 0 && data) {
         const enabled = data.models.filter((m) => c.preferences[m.id].enabled)
         const choices = enabled.map((m) => option(m.id, m.id))
         if (c.defaultModel && !enabled.some((m) => m.id === c.defaultModel))
           choices.push(option(c.defaultModel, '⚠ ' + c.defaultModel))
+        const modeChoices = roster.map((p) => option(p.id, modeLabel(p.id)))
+        if (c.defaultMode && !roster.some((p) => p.id === c.defaultMode))
+          modeChoices.push(option(c.defaultMode, '⚠ ' + c.defaultMode + t('（不可用）', ' (unavailable)')))
         const strategies = [
           ['manual', t('手动派发', 'Manual'), t('仅在用户明确要求使用 DSH 时派发任务。', 'Dispatch only when you explicitly request DSH.')],
           ['smart', t('智能派发（推荐）', 'Smart (recommended)'), t('由 Codex 根据任务复杂度、可并行性及模型能力自主决定是否使用 DSH。', 'Codex considers complexity, parallel work and model capabilities.')],
@@ -140,6 +152,22 @@ window.__ModuleLoader__.load({
             ),
           ),
           h(
+            'label',
+            { style: row },
+            t('默认派发模式', 'Default mode'),
+            h(
+              'select',
+              {
+                style: field,
+                value: c.defaultMode ?? '',
+                disabled: !roster.length && !c.defaultMode,
+                onChange: (e) => update({ defaultMode: e.target.value || null }),
+              },
+              option('', t('由 Codex 选择', 'Let Codex choose')),
+              ...modeChoices,
+            ),
+          ),
+          h(
             'div',
             { style: row },
             t('最大并行任务数', 'Parallel limit'),
@@ -156,8 +184,8 @@ window.__ModuleLoader__.load({
             'div',
             { style: { ...muted, marginTop: 10 } },
             t(
-              '推理强度按用户指定、Codex 选择、面板默认的顺序生效。',
-              'Effort precedence follows user, Codex, then panel settings.',
+              '模型、模式和推理强度依次采用用户指定、Codex 选择、面板默认值。接续任务沿用原模式。',
+              'Model, mode and effort prefer user choices, then Codex, then panel defaults. Continuations keep their mode.',
             ),
           ),
         )
@@ -243,7 +271,7 @@ window.__ModuleLoader__.load({
               h(
                 'summary',
                 { style: { cursor: 'pointer' } },
-                [j.provider + '/' + j.model, j.effort, j.state, j.progress === j.state ? null : j.progress]
+                [j.provider + '/' + j.model, modeLabel(j.mode), j.effort, j.state, j.progress === j.state ? null : j.progress]
                   .filter(Boolean)
                   .join(' · '),
               ),
@@ -271,7 +299,7 @@ window.__ModuleLoader__.load({
             'p',
             {},
             t(
-              '检查模型目录、只读会话、权限及选模。诊断将创建空会话，不调用模型。',
+              '检查模型和模式目录、只读权限及会话选择。诊断将创建空会话，不调用模型。',
               'Check the catalog, permissions and selection in a blank read-only session without inference.',
             ),
           ),
@@ -282,8 +310,8 @@ window.__ModuleLoader__.load({
                 const v = await request('doctor')
                 setMsg(
                   t(
-                    'Host 已连接 · ' + v.models + ' 个模型 · 权限和选模通过',
-                    'Host connected · ' + v.models + ' models · permissions and selection verified',
+                    'Host 已连接 · ' + v.models + ' 个模型 · ' + (modeLabel(v.mode) || 'DSH 默认模式') + ' · 权限和选模通过',
+                    'Host connected · ' + v.models + ' models · ' + (modeLabel(v.mode) || 'DSH default') + ' · permissions and selection verified',
                   ),
                 )
               }),
@@ -299,15 +327,13 @@ window.__ModuleLoader__.load({
             lineHeight: 1.5,
             padding: '4px 4px 28px',
             width: '100%',
-            overflowY: 'auto',
-            maxHeight: '100%',
           },
         },
         h(
           'div',
           { style: { ...flex, justifyContent: 'space-between', marginBottom: 10 } },
           h('strong', { style: { fontSize: 18 } }, 'DSH Bridge'),
-          h('span', { style: muted }, 'v0.2.1'),
+          h('span', { style: muted }, 'v0.3.0'),
         ),
         h(
           'div',
@@ -330,7 +356,7 @@ window.__ModuleLoader__.load({
             ? h(
                 'div',
                 { style: { ...flex, justifyContent: 'flex-end' } },
-                button(t('刷新模型', 'Refresh'), load, false, busy),
+                button(t('刷新模型和模式', 'Refresh'), load, false, busy),
                 button(
                   t('保存配置', 'Save'),
                   () =>

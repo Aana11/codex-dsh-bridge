@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0 — 2026-12-28
+
+- Read available DSH agent modes, including custom presets. Respect user, Codex and panel choices for new tasks and keep the original mode for continuations.
+- Restore task event reading on DSH 0.4 and use the native settings scrollbar.
+
 ## 0.2.1 — 2026-12-28
 
 - Support DSH 0.4.0-rc.1 while retaining the 0.3 compatibility range. Verified the Web settings panel, model catalog and read-only session probe on Windows.
