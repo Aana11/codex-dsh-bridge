@@ -10,7 +10,7 @@
 
 需要已配置的 DSH、支持插件的 Codex CLI 和 Node.js 24+。确认 `dsh --version`、`codex plugin --help` 和 `node -v` 可用。没有 npm 运行时依赖。
 
-需要 Git。推荐使用 DSH 0.3.0-rc.3 及对应版本的「自定义插件索引」。旧版链接用户先看下方迁移步骤。
+需要 Git。推荐使用 DSH 0.4.0-rc.1 及对应版本的「自定义插件索引」。旧版链接用户先看下方迁移步骤。
 
 1. DSH → 插件 → 实验性插件，开启「自定义插件索引」。在「发现」添加索引源 `https://aana11.github.io/codex-dsh-bridge/index.json`。
 2. 选择 **DSH Bridge**，确认来源为 Aana11/codex-dsh-bridge 和发布提交后安装。此索引由项目维护，DSH 不预置。无需批准构建脚本。

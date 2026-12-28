@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 — 2026-12-28
+
+- Support DSH 0.4.0-rc.1 while retaining the 0.3 compatibility range. Verified the Web settings panel, model catalog and read-only session probe on Windows.
+
 ## 0.2.0 — 2026-12-17
 
 - 新增手动派发、智能派发（默认）与强制协作。Codex 负责主审与验收，DSH 负责编码或简单辅助工作。保留原配置和历史记录。

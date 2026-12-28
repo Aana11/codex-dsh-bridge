@@ -10,7 +10,7 @@ Delegate a task from Codex to a running DeepSeek Harness (DSH) instance. Codex c
 
 Use an existing configured DSH installation, a plugin-capable Codex CLI and Node.js 24+. Check `dsh --version`, `codex plugin --help` and `node -v`. No runtime npm packages are required.
 
-Install Git and use DSH 0.3.0-rc.3 with its matching Custom plugin indexes bundle. For legacy links see migration below.
+Install Git and use DSH 0.4.0-rc.1 with its matching Custom plugin indexes bundle. For legacy links see migration below.
 
 1. Under Plugins → Experimental plugins, enable Custom plugin indexes. In Discover add `https://aana11.github.io/codex-dsh-bridge/index.json` as a source.
 2. Select **DSH Bridge** and confirm the Aana11/codex-dsh-bridge release commit. The project maintains this opt-in index. No build approval is needed.

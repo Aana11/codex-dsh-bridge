@@ -307,7 +307,7 @@ window.__ModuleLoader__.load({
           'div',
           { style: { ...flex, justifyContent: 'space-between', marginBottom: 10 } },
           h('strong', { style: { fontSize: 18 } }, 'DSH Bridge'),
-          h('span', { style: muted }, 'v0.2.0'),
+          h('span', { style: muted }, 'v0.2.1'),
         ),
         h(
           'div',
